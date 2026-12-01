@@ -77,9 +77,10 @@ test('save codes: random, tidy to read, forgiving to type', () => {
 
 test('sealed progress only opens with the same code', async () => {
   const code = makeCode();
-  const snap = { app: 'sim.pente', v: 1, at: 5, data: { 'gts.theme': '"dark"', 'gts.games': JSON.stringify([penteGame('g1', 10)]) } };
+  const snap = { app: 'sim.pente', v: 1, at: 5, data: { 'gts.theme': '"dark"', 'gts.games': JSON.stringify([penteGame('game-marker-0123', 10)]) } };
   const text = await seal(snap, code);
-  assert.ok(!text.includes('dark') && !text.includes('g1'), 'nothing readable in the sealed text');
+  // Long markers only: short words like "g1" can turn up in random base64 by chance.
+  assert.ok(!text.includes('game-marker') && !text.includes('gts.theme') && !text.includes('sim.pente'), 'nothing readable in the sealed text');
   assert.deepEqual(await unseal(text, code), snap);
   await assert.rejects(() => unseal(text, makeCode()));
   assert.equal((await codeId(code)).length, 64);
