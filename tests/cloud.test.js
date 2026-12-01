@@ -222,3 +222,29 @@ test('the online service checks what it is sent', async () => {
   const none = await worker.fetch(new Request(URL_BASE + '/meta/' + id), {});
   assert.equal(none.status, 500);
 });
+
+test('a save with changes is one request, and a clash found that way is still combined', async () => {
+  const srv = server();
+  let calls = [];
+  const counted = { fetchFn: (url, init = {}) => { calls.push((init.method || 'GET') + ' ' + new URL(url).pathname.split('/')[1]); return srv.fetchFn(url, init); } };
+  const A = device(counted), B = device(srv);
+  A.set('gts.games', [penteGame('a1', 1000)]);
+  assert.equal(await A.cloud.sync(), 'saved');
+  const code = A.cloud.status().code;
+  assert.equal(await B.cloud.useCode(code, 'replace'), 'loaded');
+  // A plays on: one upload, no extra check first.
+  calls = [];
+  A.set('gts.games', [penteGame('a1', 1000), penteGame('a2', 2000)]);
+  assert.equal(await A.cloud.sync(), 'saved');
+  assert.deepEqual(calls, ['PUT save']);
+  // B saves meanwhile; A's next upload clashes and both games end up on both devices.
+  B.set('gts.games', [...B.get('gts.games'), penteGame('b1', 2500)]);
+  await B.cloud.sync();
+  A.set('gts.games', [...A.get('gts.games'), penteGame('a3', 3000)]);
+  await A.cloud.sync();
+  assert.ok(A.events.includes('merged'));
+  const ids = A.get('gts.games').map((g) => g[0]).sort();
+  assert.deepEqual(ids, ['a1', 'a2', 'a3', 'b1']);
+  await B.cloud.sync();
+  assert.deepEqual(B.get('gts.games').map((g) => g[0]).sort(), ['a1', 'a2', 'a3', 'b1']);
+});

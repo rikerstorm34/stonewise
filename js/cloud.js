@@ -196,7 +196,7 @@ export function createCloud(opts) {
   const {
     url, storage, fetchFn = (...a) => fetch(...a), now = () => Date.now(),
     setTimer = (f, ms) => setTimeout(f, ms), clearTimer = (t) => clearTimeout(t),
-    onChange = () => {}, onReplaced = () => {}, delay = 4000, maxWait = 30000,
+    onChange = () => {}, onReplaced = () => {}, delay = 30000, maxWait = 120000,
   } = opts;
   const base = String(url || '').replace(/\/+$/, '');
   let busy = false, error = null, timer = null, firstDirty = 0, applying = false, again = false, replaced = null;
@@ -313,6 +313,9 @@ export function createCloud(opts) {
     if (busy) { again = true; return 'busy'; }
     busy = true; error = null; replaced = null; onChange(status());
     try {
+      // Changes to upload: send them straight away. If another device saved in between, the
+      // service answers "conflict" and push() combines both (one request instead of two).
+      if (s.dirty && s.rev && !force) return await push(s);
       const meta = await getMeta(s.code);
       if (!meta.rev) {
         if (s.rev) s = writeState({ rev: 0 });

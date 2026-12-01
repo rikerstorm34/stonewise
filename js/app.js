@@ -2829,7 +2829,7 @@ if (cloud) {
   let lastCheck = Date.now();
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') cloud.flush();
-    else if (Date.now() - lastCheck > 15000) { lastCheck = Date.now(); cloud.sync(); }
+    else if (Date.now() - lastCheck > 120000) { lastCheck = Date.now(); cloud.sync(); }
   });
   window.addEventListener('pagehide', () => cloud.flush());
   window.addEventListener('online', () => cloud.sync());
