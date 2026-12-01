@@ -151,7 +151,7 @@ export const GO = {
   puzzleBank: BANK.map(bankStep),
   bankLabel: 'Bot games',
   themes: { ...Object.fromEntries(Object.entries(THEMES).map(([k, v]) => [k, { name: v.name, blurb: v.blurb }])), lesson: { name: 'Lesson puzzles', blurb: 'The puzzles from the lessons.' } },
-  puzzleIntro: (n) => `${n} puzzles from bot games on the 9×9 board, plus every lesson puzzle. Each answer was checked by reading the position out to the end, and puzzles come back turned, mirrored or with the colours swapped when you replay them.`,
+  puzzleIntro: () => `${BANK.length} puzzles from bot games on the 9×9 board, plus every lesson puzzle. Each answer was checked by reading the position out to the end, and puzzles come back turned, mirrored or with the colours swapped when you replay them.`,
   puzzleLook,
   goalFail: (goal) => (goal.all ? 'Not quite.' : GOAL_FAIL[goal.kind] || 'Not quite.'),
   statsExtras,
