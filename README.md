@@ -1,4 +1,6 @@
-# Game Training Sim.pente
+# Stonewise
+
+*Strategy Game Trainer* (formerly "Game Training Sim.pente")
 
 A training app for the game of Pente: practice bots at five levels, a live coach that points out threats and chances, and variants that each target a specific skill. It runs in the browser on phone and desktop, with light and dark themes.
 

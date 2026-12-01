@@ -1,7 +1,7 @@
 {
-  "name": "Game Training Sim.pente",
-  "short_name": "Sim.pente",
-  "description": "Learn and train Pente, Reversi and Hex: bots, a live coach, lessons and puzzles.",
+  "name": "Stonewise · Strategy Game Trainer",
+  "short_name": "Stonewise",
+  "description": "Learn and train Pente, Reversi, Hex and Go: bots, a live coach, lessons and puzzles.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

@@ -1,4 +1,4 @@
-// Game Training Sim.pente — app shell, screens and game flow.
+// Stonewise — app shell, screens and game flow.
 import {
   P1, P2, applyMove, undoMove, illegalReason, toSnapshot, replay, coordName, other, newGame, parseCoord, cloneState, moverOf, firstOfTurn, setFrame, frameSize,
 } from './rules.js';
@@ -2630,7 +2630,7 @@ async function renderData(params = new URLSearchParams()) {
     const blob = new Blob([JSON.stringify(backupBlob())], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `sim-pente-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `stonewise-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -2642,8 +2642,8 @@ async function renderData(params = new URLSearchParams()) {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     let parsed;
-    try { parsed = JSON.parse(await file.text()); } catch { toast('That file isn\'t a Sim.pente backup.'); return; }
-    if (!parsed || parsed.app !== 'sim.pente' || typeof parsed.data !== 'object') { toast('That file isn\'t a Sim.pente backup.'); return; }
+    try { parsed = JSON.parse(await file.text()); } catch { toast('That file isn\'t a Stonewise backup.'); return; }
+    if (!parsed || parsed.app !== 'sim.pente' || typeof parsed.data !== 'object') { toast('That file isn\'t a Stonewise backup.'); return; }
     const n = Object.keys(parsed.data).filter((k) => k.startsWith('gts.')).length;
     if (!confirm(`Restore the backup from ${parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString() : 'this file'}? It replaces the progress saved in this browser.`)) return;
     const old = [];

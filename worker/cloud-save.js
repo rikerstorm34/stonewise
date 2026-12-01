@@ -1,4 +1,4 @@
-// Sim.pente online save: a Cloudflare Worker with a D1 database bound as `DB`.
+// Stonewise online save: a Cloudflare Worker with a D1 database bound as `DB`.
 //
 // Paste this whole file into the Worker's code editor (see README, "Online saving").
 //

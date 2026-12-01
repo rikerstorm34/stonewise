@@ -1,4 +1,4 @@
-/* Game Training Sim.pente — styles
+/* Stonewise — styles
    Colours come from the classic board game: cobalt and periwinkle blue, aqua, an ivory board,
    and amber (gold) and blue glass stones. Light and dark themes share one set of variables. */
 
@@ -51,6 +51,7 @@ h1, h2, h3 { font-family: Marcellus, Georgia, serif; font-weight: 400; margin: 0
 .brand-stones span:last-child { left: 13px; }
 .brand-name { font-family: Marcellus, Georgia, serif; font-size: 21px; white-space: nowrap; }
 .brand-name b { font-weight: 400; color: var(--accent-text); }
+.brand-name .tagline { font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 500; letter-spacing: .04em; color: var(--muted, inherit); margin-left: 6px; }
 .brand-name .full { display: none; }
 @media (min-width: 720px) { .brand-name .full { display: inline; } .brand-name .short { display: none; } }
 .topnav { display: none; gap: 4px; flex: 1; margin-left: 12px; }

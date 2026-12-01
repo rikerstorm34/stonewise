@@ -1,4 +1,4 @@
-# CLAUDE.md — Game Training Sim.pente
+# CLAUDE.md — Stonewise (formerly Game Training Sim.pente)
 
 Project owner: Riker (beginner Pente player, not a coder). He leads design and content review; Claude builds. Explain changes in plain language, not code jargon.
 
@@ -18,7 +18,7 @@ A Pente training web app: bots at graded levels, an in-game coach, variants that
 - Type: Marcellus (headings), Inter (body), JetBrains Mono (coordinates/data). Self-hosted in `fonts/` + `css/fonts.css` (2026-11-30, privacy: no Google requests); latin subset, weights Inter 400/500/600, Marcellus 400, JetBrains Mono 400/500.
 - Orange = threats, aqua/teal = good moves and chances.
 - Phone: tap to preview, then confirm. Mouse: click places directly.
-- Header shows "Sim.pente" on phones, "Game Training Sim.pente" on wider screens.
+- Name: **Stonewise** (renamed 2026-12-01, Riker). Header shows "Stonewise" on phones, "Stonewise  Strategy Game Trainer" on wider screens. Internal ids stay `sim.pente` (save-code hashing, backup files `app: 'sim.pente'`, storage keys `gts.*`) so saves and backups keep working; the web address is still /Sim.pente-/.
 
 ## Coordinates
 19×19. Internally (x, y) with y = 0 at the top. Displayed as pente.org style: columns A–T without I, rows 1–19 from the bottom. Centre = K10 = (9, 9).
