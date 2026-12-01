@@ -132,7 +132,7 @@ test('two devices with one code stay in step, and clashes are combined', async (
   assert.equal(await A.cloud.sync(), 'saved');
   assert.equal(A.cloud.status().dirty, false);
   const row = [...srv.env.DB.rows.values()][0];
-  assert.ok(!row.data.includes('g1'), 'the server only holds sealed data');
+  assert.ok(!row.data.includes('gts.games') && !row.data.includes('pente'), 'the server only holds sealed data'); // long words only: short ones turn up in random base64 by chance
 
   // B: fresh device, enters A's code.
   B.cloud.ensureCode();
