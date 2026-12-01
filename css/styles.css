@@ -396,3 +396,8 @@ body.in-game .tabbar { display: none; }
 .fam-icon.hex { background: #3C5FD6; clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
 .family-hero { background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%); }
 .result-card .result-actions { margin-top: 4px; }
+
+/* ---------- Footer link to backups ---------- */
+.data-foot { text-align: center; padding: 18px 16px 28px; font-size: 13px; }
+.data-foot a { color: var(--muted); }
+@media (max-width: 899px) { .data-foot { padding-bottom: 96px; } }

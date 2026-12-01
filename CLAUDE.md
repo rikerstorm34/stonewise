@@ -42,6 +42,10 @@ Variants exist to train specific skills; each must ship with clear rules and a "
 - **Hex** (sizes 7/9/11, swap rule option; Gold connects top–bottom; swap mirrors the stone across the long diagonal): `rules.js`, `ai.js` (L1 heuristic, L2 shortest path, L3–5 MCTS with RAVE and bridge-saving playouts, 0.35/1/2.5 s; tested 10–0, 10–0, 5–3, 6–0). The exact solver is only usable on tiny positions, so puzzles use goals the app can check: connect, block, saveBridge, fork (two winning cells), unbreakable (chain of stones, bridges and edge bridges with disjoint carriers; `unbreakable()` in engine.js). Bank: `node tools/hex-puzzles.mjs 160 7` (~12 min) → ~500 puzzles. The ziggurat diagram in H3.2 was checked by brute force.
 - Tests: tests/reversi.test.js, tests/hex.test.js (rules, bots, every lesson and bank answer list complete).
 - Not yet: Go (Riker wants to discuss it next).
+- Game bar keeps the screen (2026-11-30, Riker): `familyHref()` in app.js maps the current nav key to the same screen in the other game (Learn→Learn, Stats→Stats, Variants↔Rules); from a game screen it opens that game's game in progress, or its setup.
+
+## Saving progress (2026-11-30)
+Riker lost his progress after closing the app. Saving itself works (checked with a persistent Chrome profile, local and live); the loss comes from where the app is opened (in-app browsers, private windows, Safari's 7-day deletion of website data). Safeguards: `#/data` page (what is saved per game, Download backup = JSON of every `gts.*` key, Restore from file, tips), footer link on every page, `navigator.storage.persist()` at start (not in Firefox, which would prompt; there via a button), and an installable home-screen app (`manifest.webmanifest`, `icons/`, `sw.js` network-first cache, registered only on https). Real cross-device saving would need accounts and a server: Riker's decision.
 
 ## Roadmap
 1. ✅ Rules engine, playable board, basic bot, coach (milestone 1)

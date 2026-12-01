@@ -163,6 +163,7 @@ async function askBot(state, level) {
 const routes = {
   '': renderHome, '/': renderHome, '/setup': renderSetup, '/play': renderGame,
   '/variants': renderVariants, '/stats': renderStats, '/learn': renderLearn, '/review': renderArchive, '/puzzles': renderPuzzles,
+  '/data': renderData,
 };
 function parseHash() {
   const h = location.hash.replace(/^#/, '');
@@ -192,10 +193,24 @@ function setNav(family, key) {
     if (last && last.nodeType === 3) last.textContent = label; else a.textContent = label;
     if (k === key) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  // Switching games keeps you on the same kind of screen (Learn stays Learn, Stats stays Stats…).
+  // From a game in progress you land on the other game's game in progress, or its setup.
   document.querySelectorAll('[data-family]').forEach((a) => {
-    if (a.dataset.family === fam) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    const t = a.dataset.family;
+    a.href = familyHref(t, key);
+    if (t === fam) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   document.body.dataset.family = fam;
+}
+
+function familyHref(target, key) {
+  if (!key || key === 'data' || key === 'home') return target === 'pente' ? '#/' : `#/${target}`;
+  if (target === 'pente') {
+    if (key === 'play') return store.get(KEYS.game, null) ? '#/play' : '#/setup';
+    return PENTE_HREFS[key] || '#/';
+  }
+  if (key === 'play') return store.get(`gts.${target}.current`, null) ? `#/${target}/game` : `#/${target}/play`;
+  return `#/${target}${{ home: '', learn: '/learn', puzzles: '/puzzles', review: '/review', stats: '/stats', variants: '/rules' }[key] ?? ''}`;
 }
 
 function routeFamily(fam, sub, params) {
@@ -236,7 +251,7 @@ function route() {
   const fn = reviewId ? () => renderReview(reviewId, params) : lessonId ? () => renderLesson(lessonId, params) : routes[path] || renderHome;
   document.body.classList.toggle('in-game', path === '/play');
   const inLessonGame = path === '/play' && (store.get(KEYS.game, null) || {}).lesson;
-  const navKey = inLessonGame ? 'learn' : { '': 'home', '/': 'home', '/setup': 'play', '/play': 'play', '/variants': 'variants', '/learn': 'learn', '/review': 'review', '/puzzles': 'puzzles', '/stats': 'stats' }[path] || (reviewId ? 'review' : lessonId ? 'learn' : 'home');
+  const navKey = inLessonGame ? 'learn' : { '': 'home', '/': 'home', '/setup': 'play', '/play': 'play', '/variants': 'variants', '/learn': 'learn', '/review': 'review', '/puzzles': 'puzzles', '/stats': 'stats', '/data': 'data' }[path] || (reviewId ? 'review' : lessonId ? 'learn' : 'home');
   setNav(null, navKey);
   if (path !== '/play') leaveGame();
   leaveReview();
@@ -2531,4 +2546,114 @@ function showResult(result) {
 }
 
 // ---------------------------------------------------------------------------
+// Your progress: everything is saved in this browser (localStorage, keys starting "gts.").
+// This page shows what is saved, and makes and restores backup files.
+
+const isFirefox = /Firefox\//.test(navigator.userAgent);
+async function askToKeepData() {
+  try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch { /* ignore */ }
+  return false;
+}
+
+function progressSummary() {
+  const n = (k, d) => store.get(k, d);
+  const doneLessons = (obj) => Object.values(obj || {}).filter((l) => l && l.done).length;
+  const solved = (obj) => Object.values((obj && obj.items) || {}).filter((i) => i.solved).length;
+  const games = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]').filter((e) => !e.p).length; } catch { return 0; } };
+  return [
+    { name: 'Pente', lessons: doneLessons(n(KEYS.lessons, {})), games: saved.games().length, puzzles: Object.values((n(KEYS.puzzles, {}) || {}).items || {}).filter((i) => i.solved).length },
+    { name: 'Reversi', lessons: doneLessons(n('gts.reversi.lessons', {})), games: games('gts.reversi.games'), puzzles: solved(n('gts.reversi.puzzles', {})) },
+    { name: 'Hex', lessons: doneLessons(n('gts.hex.lessons', {})), games: games('gts.hex.games'), puzzles: solved(n('gts.hex.puzzles', {})) },
+  ];
+}
+
+function backupBlob() {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('gts.')) data[k] = localStorage.getItem(k);
+  }
+  return { app: 'sim.pente', version: 1, exportedAt: new Date().toISOString(), data };
+}
+
+async function renderData() {
+  const rows = progressSummary();
+  const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted().catch(() => false) : false;
+  const last = store.get('gts.lastBackup', null);
+  app.innerHTML = `
+    <div style="margin-bottom:14px;max-width:820px">
+      <div class="eyebrow">Your progress</div>
+      <h1 style="font-size:28px;margin-top:4px">Saving and backups</h1>
+      <p class="muted" style="margin:6px 0 0">There are no accounts: your lessons, games, puzzles and settings are saved in this browser on this device, and stay there when you close the app. Another browser, another device, or a private window starts fresh, and some browsers delete a website's data if you don't visit for a while. A backup file protects you against all of that.</p>
+    </div>
+    <div class="stack" style="max-width:820px">
+      <section class="card">
+        <h2 style="font-size:20px">Saved in this browser</h2>
+        <div class="stat-rows" style="margin-top:8px">${rows.map((r) => `<div class="stat-row" style="display:flex;justify-content:space-between;gap:10px"><b>${r.name}</b><span class="mono" style="font-size:13px">${r.lessons} lesson${r.lessons === 1 ? '' : 's'} done · ${r.games} game${r.games === 1 ? '' : 's'} · ${r.puzzles} puzzle${r.puzzles === 1 ? '' : 's'} solved</span></div>`).join('')}</div>
+        <p class="muted" style="margin:10px 0 0;font-size:14px">${persisted ? '✓ This browser has agreed to keep this data and not clear it to free up space.' : 'This browser may clear website data when it runs low on space or after a long break.'}</p>
+        ${persisted ? '' : '<button class="btn" type="button" id="keep" style="margin-top:10px">Ask the browser to keep my data</button>'}
+      </section>
+      <section class="card stack">
+        <h2 style="font-size:20px">Backup</h2>
+        <p style="margin:0">Download a small file with all your progress. Keep it somewhere safe (Files, iCloud Drive, Google Drive, email it to yourself). To move to another browser or device, restore it there.</p>
+        <p class="muted" style="margin:0;font-size:14px">${last ? `Last backup: ${esc(new Date(last).toLocaleString())}.` : 'No backup made yet.'}</p>
+        <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" type="button" id="backup">Download backup</button>
+          <label class="btn" for="restore-file" style="cursor:pointer">Restore from a backup…</label>
+          <input type="file" id="restore-file" accept=".json,application/json" hidden>
+        </div>
+      </section>
+      <section class="card">
+        <h2 style="font-size:20px">Tips so nothing gets lost</h2>
+        <ul class="rules">
+          <li>Open the app in your normal browser (Safari, Chrome…), not inside another app's built-in browser, and not in a private window.</li>
+          <li>Add it to your home screen: in Safari tap Share, then "Add to Home Screen"; in Chrome use the menu, then "Install app" or "Add to Home screen". The home-screen app keeps its own data and opens like a normal app.</li>
+          <li>Always use the same browser on the same device, or restore a backup when you switch.</li>
+          <li>Make a backup now and then, especially before clearing your browser history.</li>
+        </ul>
+      </section>
+    </div>`;
+  $('#keep')?.addEventListener('click', async () => {
+    const ok = await askToKeepData();
+    toast(ok ? 'The browser will keep your data.' : 'The browser didn\'t agree. Adding the app to your home screen usually helps, and backups always work.');
+    renderData();
+  });
+  $('#backup').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(backupBlob())], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sim-pente-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    store.set('gts.lastBackup', Date.now());
+    toast('Backup downloaded.');
+    setTimeout(renderData, 300);
+  });
+  $('#restore-file').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    let parsed;
+    try { parsed = JSON.parse(await file.text()); } catch { toast('That file isn\'t a Sim.pente backup.'); return; }
+    if (!parsed || parsed.app !== 'sim.pente' || typeof parsed.data !== 'object') { toast('That file isn\'t a Sim.pente backup.'); return; }
+    const n = Object.keys(parsed.data).filter((k) => k.startsWith('gts.')).length;
+    if (!confirm(`Restore the backup from ${parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString() : 'this file'}? It replaces the progress saved in this browser.`)) return;
+    const old = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gts.')) old.push(k); }
+    try {
+      for (const k of old) localStorage.removeItem(k);
+      for (const [k, v] of Object.entries(parsed.data)) if (k.startsWith('gts.') && typeof v === 'string') localStorage.setItem(k, v);
+    } catch { toast('Not enough space in this browser to restore everything.'); return; }
+    toast(`Restored ${n} saved items.`);
+    setTimeout(() => { location.hash = '#/'; location.reload(); }, 700);
+  });
+}
+
+// Installable app (home screen, offline) and a request to keep the data.
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+// Chrome, Edge and Safari decide quietly; Firefox would ask with a pop-up, so there it waits for the button.
+if (!isFirefox) askToKeepData();
+
 route();
