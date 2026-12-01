@@ -1754,7 +1754,8 @@ function renderVariants() {
     ${COMING_LATER.length ? `<section class="card" style="margin-top:14px">
       <h2 style="font-size:20px">Coming later</h2>
       <ul class="rules">${COMING_LATER.map((c) => `<li><b>${esc(c.name)}:</b> ${esc(c.note)}</li>`).join('')}</ul>
-    </section>` : ''}`;
+    </section>` : ''}
+    <p class="muted" style="font-size:13px;margin-top:14px;max-width:680px">Pente® is a trademark of Hasbro, Inc. Stonewise is an independent, non-commercial training tool and is not affiliated with or endorsed by Hasbro. The lessons, puzzles and rules text are original.</p>`;
 }
 
 // ---------------------------------------------------------------------------
