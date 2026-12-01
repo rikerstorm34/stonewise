@@ -401,3 +401,10 @@ body.in-game .tabbar { display: none; }
 .data-foot { text-align: center; padding: 18px 16px 28px; font-size: 13px; }
 .data-foot a { color: var(--muted); }
 @media (max-width: 899px) { .data-foot { padding-bottom: 96px; } }
+
+/* Online save (save code) */
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); text-decoration: underline; padding-left: 0; padding-right: 0; }
+.save-code { font-size: clamp(20px, 5.5vw, 28px); font-weight: 600; letter-spacing: .08em; padding: 12px 14px; border-radius: 14px; background: var(--track); text-align: center; user-select: all; overflow-wrap: anywhere; }
+.cloud-note-wrap { max-width: 1240px; margin: 0 auto; padding: 14px 20px 0; }
+.cloud-note-wrap:empty { display: none; }
+.cloud-note { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-left: 4px solid var(--aqua); }

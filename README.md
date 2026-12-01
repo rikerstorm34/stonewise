@@ -27,6 +27,26 @@ Two more games, each in its own section (switch games with the bar under the hea
 - **Reversi** (Othello rules): bots at five levels (the top ones play the endgame perfectly), a coach for corners, X- and C-squares, mobility and parity, 6 units of lessons (14 lessons), about 650 engine-checked puzzles (exact endgames among them), game records with move-by-move analysis, and stats on corners, mobility and openings.
 - **Hex** on 7×7, 9×9 and 11×11 boards, with the optional swap rule: bots at five levels (Monte Carlo search at the top), a coach for bridges, blocks and the race to connect, 6 units of lessons (12 lessons), about 500 puzzles (finish, block, save the bridge, double threats, unbreakable chains), game records with analysis, and stats on bridges, blocking and board sizes.
 
+## Saving progress
+
+There are no accounts. Progress is saved in the browser (localStorage), and, once the online save is set up, also online under a random **save code** that each browser makes for itself (e.g. `7KQ2-M9XD-4HWT-PZ3A`). Players see their code and a personal link on the "Your progress" page (`#/data`); entering the code or opening the link on another device brings the progress there. Before anything leaves the device it is compressed and encrypted with a key made from the code, and the service only receives a one-way fingerprint of the code, so the service (and its owner) can't read anyone's progress, and no names, emails or IP addresses are stored. If two devices change progress between saves, the two versions are combined (games joined, best lesson stars and puzzle records kept). Backup files (download/restore) work with or without the online save.
+
+### Online saving: one-time setup (free Cloudflare account)
+
+The site itself (GitHub Pages) can't store anything, so the online copies live in a small free Cloudflare service. Only the owner of this project does this, once; players never sign up for anything.
+
+1. Sign up at https://dash.cloudflare.com/sign-up (free plan) and verify your email.
+2. **Make the database.** In the left menu open **Storage & databases → D1 SQL database**, click **Create database**, name it `simpente-saves`, click **Create**.
+3. **Make the service.** In the left menu open **Compute → Workers & Pages**, click **Create**, choose **Start with Hello World!**, name it `simpente-save`, and click **Deploy**. (The first time, Cloudflare asks you to pick a `workers.dev` subdomain: any name is fine.)
+4. **Put in the code.** On the new Worker's page click **Edit code**. Delete everything in the editor, paste the whole of [`worker/cloud-save.js`](worker/cloud-save.js), and click **Deploy**.
+5. **Connect the database.** Back on the Worker's page, open **Bindings** (or **Settings → Bindings**), click **Add binding**, choose **D1 database**, set **Variable name** to exactly `DB`, pick `simpente-saves`, and click **Add binding** (then **Deploy** if asked).
+6. **Check it.** Open the Worker's address (shown on its page, like `https://simpente-save.yourname.workers.dev`). It should say `{"ok":true,"service":"sim.pente online save"}`.
+7. Put that address in [`js/cloud-config.js`](js/cloud-config.js) as `CLOUD_URL` (or send it to whoever maintains the code). The address is safe to share; no passwords or keys are involved.
+
+The free plan allows 100,000 saves a day and 5 GB in total, and it never charges: if a daily limit were ever reached, saving online would pause until midnight (UTC) while progress stays safe in each browser. To see usage, open the database's **Metrics** tab. If the app is ever moved to another web address, add it to `ALLOWED` at the top of `worker/cloud-save.js` and deploy again.
+
+For local testing, `node tools/cloud-dev-server.mjs` runs the same service with an in-memory database on http://localhost:8787.
+
 ## Running it locally
 
 It's a static site with no build step. Serve the folder with any web server, e.g.

@@ -16,6 +16,8 @@ import { swapColours, swapColourWords, setupPosition, checkMove, canSwapColours 
 import { analyse, previewWarning } from './coach.js';
 import { BoardView } from './board.js';
 import { openingStatus, seatColour, CHOICE_LABELS, OPENINGS, describeChances } from './openings.js';
+import { createCloud, watchStorage, normaliseCode, hasProgress, STATE_KEY } from './cloud.js';
+import { CLOUD_URL } from './cloud-config.js';
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -237,6 +239,7 @@ function route() {
   routeSeq++;
   setFrame(19); // screens with a smaller board (Renju) set their own
   const { path, params } = parseHash();
+  if (typeof renderCloudNote === 'function') renderCloudNote(path);
   const fam = path.split('/')[1];
   if (FAMILIES[fam]) {
     leaveGame(); leaveReview(); leaveLesson(); leavePuzzles();
@@ -2576,17 +2579,20 @@ function backupBlob() {
   return { app: 'sim.pente', version: 1, exportedAt: new Date().toISOString(), data };
 }
 
-async function renderData() {
+async function renderData(params = new URLSearchParams()) {
   const rows = progressSummary();
+  const linkCode = params.get('code');
+  if (linkCode) history.replaceState(null, '', '#/data'); // don't leave the code in the address bar
   const persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted().catch(() => false) : false;
   const last = store.get('gts.lastBackup', null);
   app.innerHTML = `
     <div style="margin-bottom:14px;max-width:820px">
       <div class="eyebrow">Your progress</div>
       <h1 style="font-size:28px;margin-top:4px">Saving and backups</h1>
-      <p class="muted" style="margin:6px 0 0">There are no accounts: your lessons, games, puzzles and settings are saved in this browser on this device, and stay there when you close the app. Another browser, another device, or a private window starts fresh, and some browsers delete a website's data if you don't visit for a while. A backup file protects you against all of that.</p>
+      <p class="muted" style="margin:6px 0 0">There are no accounts and no sign-in. Your lessons, games, puzzles and settings are saved in this browser on this device${cloud ? ', and also online under a private save code, so you can get them back on any device' : ''}. Another browser, another device or a private window starts fresh${cloud ? ' until you enter your save code there' : ''}.</p>
     </div>
     <div class="stack" style="max-width:820px">
+      ${cloudCardHtml(linkCode)}
       <section class="card">
         <h2 style="font-size:20px">Saved in this browser</h2>
         <div class="stat-rows" style="margin-top:8px">${rows.map((r) => `<div class="stat-row" style="display:flex;justify-content:space-between;gap:10px"><b>${r.name}</b><span class="mono" style="font-size:13px">${r.lessons} lesson${r.lessons === 1 ? '' : 's'} done · ${r.games} game${r.games === 1 ? '' : 's'} · ${r.puzzles} puzzle${r.puzzles === 1 ? '' : 's'} solved</span></div>`).join('')}</div>
@@ -2647,6 +2653,186 @@ async function renderData() {
     toast(`Restored ${n} saved items.`);
     setTimeout(() => { location.hash = '#/'; location.reload(); }, 700);
   });
+  bindCloudCard(linkCode);
+}
+
+// ---------------------------------------------------------------------------
+// Online saving with a save code (js/cloud.js). Nothing personal is stored: the progress is
+// locked with the code before it leaves the device. Off until CLOUD_URL is set in cloud-config.js.
+
+const cloud = CLOUD_URL ? createCloud({
+  url: CLOUD_URL,
+  storage: localStorage,
+  onChange: () => { updateCloudFoot(); const el = $('#cloud-status'); if (el) el.textContent = cloudLine(); },
+  onReplaced: (why) => {
+    try { sessionStorage.setItem('gts-cloud-note', why); } catch { /* ignore */ }
+    location.reload();
+  },
+}) : null;
+const cloudState = () => { try { return JSON.parse(localStorage.getItem(STATE_KEY)) || {}; } catch { return {}; } };
+const setCloudState = (patch) => { try { localStorage.setItem(STATE_KEY, JSON.stringify({ ...cloudState(), ...patch })); } catch { /* ignore */ } };
+const myLink = (code) => `${location.origin}${location.pathname}#/data?code=${code}`;
+
+function ago(ts) {
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 45) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  return new Date(ts).toLocaleString();
+}
+
+function cloudLine() {
+  if (!cloud) return '';
+  const st = cloud.status();
+  if (!st.on) return 'Online saving is off on this device.';
+  if (st.busy) return 'Saving online…';
+  if (st.error === 'offline') return 'No connection right now. Your progress is kept here and saved online when you\'re back online.';
+  if (st.error === 'unavailable') return 'The online save is busy right now and will try again later. Your progress is kept here.';
+  if (st.error === 'tooBig') return 'Your progress has grown too big to save online. Download a backup instead.';
+  if (st.error === 'unreadable') return 'The online copy couldn\'t be opened with this code.';
+  if (st.dirty) return 'Saving the latest changes in a moment…';
+  if (st.lastSync) return `✓ Saved online ${ago(st.lastSync)}.`;
+  return 'Nothing to save yet. Play a game, a lesson or a puzzle and it is saved online automatically.';
+}
+
+function updateCloudFoot() {
+  const a = $('.data-foot a');
+  if (!a || !cloud) return;
+  const st = cloud.status();
+  a.textContent = !st.on ? 'Your progress is saved in this browser · Saving and backups'
+    : st.error ? 'Your progress is saved in this browser (online save waiting) · Saving and backups'
+    : 'Your progress is saved online with your save code · Saving and backups';
+}
+
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done); return true; } catch { toast('Couldn\'t copy. Select the text and copy it yourself.'); return false; }
+}
+
+function cloudCardHtml(linkCode) {
+  if (!cloud) return '';
+  const st = cloud.status();
+  if (!st.on) return `
+      <section class="card stack" id="cloud-card">
+        <h2 style="font-size:20px">Online save</h2>
+        <p style="margin:0">Online saving is off on this device, so your progress is only saved in this browser.</p>
+        <div><button class="btn primary" type="button" id="cloud-on">Turn on online saving</button></div>
+        ${codeFormHtml(linkCode)}
+      </section>`;
+  return `
+      <section class="card stack" id="cloud-card">
+        <h2 style="font-size:20px">Online save</h2>
+        <p style="margin:0">Your progress is saved online automatically under this private save code. There is no sign-in and nothing about you is stored: your progress is locked with the code before it leaves this device, so only someone with the code can open it.</p>
+        <div class="save-code mono" aria-label="Your save code">${esc(st.code)}</div>
+        <p class="muted" id="cloud-status" style="margin:0;font-size:14px" role="status">${esc(cloudLine())}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn primary" type="button" id="copy-link">Copy my link</button>
+          <button class="btn" type="button" id="copy-code">Copy code</button>
+          <button class="btn" type="button" id="save-now">Save now</button>
+        </div>
+        <p class="muted" style="margin:0;font-size:14px">Keep your code or link somewhere safe (your notes, email to yourself, or a password manager) and don't share it. On another device, open your link or enter the code below. If this browser's data is ever cleared, the code is the only way to get your progress back.</p>
+        ${codeFormHtml(linkCode)}
+        <div><button class="btn ghost" type="button" id="cloud-off" style="font-size:14px">Stop saving online and delete the online copy</button></div>
+      </section>`;
+}
+
+function codeFormHtml(linkCode) {
+  return `
+        <details id="code-box" ${linkCode ? 'open' : ''}>
+          <summary style="cursor:pointer;font-weight:600">Use a save code from another device</summary>
+          <form id="code-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px" autocomplete="off">
+            <label class="sr-only" for="code-in">Save code</label>
+            <input id="code-in" class="select mono" style="flex:1 1 220px;letter-spacing:.06em" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters" spellcheck="false" value="${esc(linkCode || '')}">
+            <button class="btn" type="submit">Load</button>
+          </form>
+          <div id="code-choice" style="margin-top:10px"></div>
+        </details>`;
+}
+
+function bindCloudCard(linkCode) {
+  if (!cloud) return;
+  const st = cloud.status();
+  $('#copy-link')?.addEventListener('click', async () => { if (await copyText(myLink(st.code), 'Link copied. Save it somewhere safe.')) setCloudState({ noted: true }); });
+  $('#copy-code')?.addEventListener('click', async () => { if (await copyText(st.code, 'Code copied.')) setCloudState({ noted: true }); });
+  $('#save-now')?.addEventListener('click', async () => { const r = await cloud.sync({ force: true }); toast(r === 'error' ? cloudLine() : 'Saved online.'); });
+  $('#cloud-on')?.addEventListener('click', async () => { await cloud.turnOn(); renderData(); });
+  $('#cloud-off')?.addEventListener('click', async () => {
+    if (!confirm('Stop saving online? The online copy is deleted, and your progress stays only in this browser. You can turn it back on later.')) return;
+    try { await cloud.turnOff(); toast('Online saving is off and the online copy is deleted.'); } catch { toast('Couldn\'t reach the online save. Check your connection and try again.'); }
+    renderData();
+  });
+  const choice = $('#code-choice');
+  async function load(code, mode) {
+    choice.innerHTML = '<p class="muted" style="margin:0">Loading…</p>';
+    let r;
+    try { r = await cloud.useCode(code, mode); } catch { r = 'error'; }
+    const msg = { invalid: 'That isn\'t a save code. It has 16 letters and numbers, like 7KQ2-M9XD-4HWT-PZ3A.', same: 'That is already this device\'s save code.', none: 'Nothing is saved under that code. Check it and try again.', error: 'Couldn\'t reach the online save. Check your connection and try again.' }[r];
+    choice.innerHTML = msg ? `<p style="margin:0">${esc(msg)}</p>` : '';
+  }
+  $('#code-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = normaliseCode($('#code-in').value);
+    if (!code) { choice.innerHTML = '<p style="margin:0">That isn\'t a save code. It has 16 letters and numbers, like 7KQ2-M9XD-4HWT-PZ3A.</p>'; return; }
+    if (code === cloud.status().code) { choice.innerHTML = '<p style="margin:0">That is already this device\'s save code.</p>'; return; }
+    choice.innerHTML = '<p class="muted" style="margin:0">Checking…</p>';
+    let found;
+    try { found = await cloud.exists(code); } catch { choice.innerHTML = '<p style="margin:0">Couldn\'t reach the online save. Check your connection and try again.</p>'; return; }
+    if (!found) { choice.innerHTML = '<p style="margin:0">Nothing is saved under that code. Check it and try again.</p>'; return; }
+    if (!hasProgress(cloud.localData())) { load(code, 'replace'); return; }
+    choice.innerHTML = `
+      <p style="margin:0 0 8px">This device already has some progress. What should happen to it?</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" type="button" data-mode="combine">Add it to the saved progress</button>
+        <button class="btn" type="button" data-mode="replace">Replace it with the saved progress</button>
+      </div>`;
+    choice.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => load(code, b.dataset.mode)));
+  });
+  if (linkCode && normaliseCode(linkCode) === st.code) {
+    $('#code-box').open = false;
+    toast('This is your own link: your progress is already here.');
+  } else if (linkCode && normaliseCode(linkCode)) {
+    $('#code-box').scrollIntoView({ block: 'center' });
+    $('#code-form').requestSubmit();
+  }
+}
+
+/** One-time reminder to keep the save code, once there is progress worth keeping. */
+function renderCloudNote(path) {
+  const box = $('#cloud-note');
+  if (!box) return;
+  const st = cloud && cloud.status();
+  const show = st && st.on && st.code && !cloudState().noted && !/\/(play|game|data)$/.test(path) && !/^\/learn\//.test(path) && hasProgress(cloud.localData());
+  if (!show) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <section class="card cloud-note" role="region" aria-label="Your save code">
+      <div style="flex:1 1 260px">
+        <b>Your progress is saved online.</b> Keep your private save code <span class="mono" style="white-space:nowrap">${esc(st.code)}</span> (or your link) somewhere safe: it is the only way to get your progress back on another device or if this browser is cleared.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" type="button" id="note-copy">Copy my link</button>
+        <button class="btn" type="button" id="note-done">I've saved it</button>
+      </div>
+    </section>`;
+  $('#note-copy').addEventListener('click', async () => { if (await copyText(myLink(st.code), 'Link copied. Save it somewhere safe.')) { setCloudState({ noted: true }); box.innerHTML = ''; } });
+  $('#note-done').addEventListener('click', () => { setCloudState({ noted: true }); box.innerHTML = ''; });
+}
+
+if (cloud) {
+  watchStorage(localStorage, (k) => cloud.noteChange(k));
+  cloud.ensureCode();
+  updateCloudFoot();
+  cloud.sync();
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') cloud.flush();
+    else if (Date.now() - lastCheck > 15000) { lastCheck = Date.now(); cloud.sync(); }
+  });
+  window.addEventListener('pagehide', () => cloud.flush());
+  window.addEventListener('online', () => cloud.sync());
+  let note = null;
+  try { note = sessionStorage.getItem('gts-cloud-note'); sessionStorage.removeItem('gts-cloud-note'); } catch { /* ignore */ }
+  if (note) setTimeout(() => toast({ updated: 'Loaded the progress you saved on another device.', merged: 'Combined with the progress you saved on another device.', code: 'Your saved progress is loaded on this device.' }[note] || 'Progress updated.'), 300);
 }
 
 // Installable app (home screen, offline) and a request to keep the data.
