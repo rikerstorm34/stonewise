@@ -33,22 +33,31 @@ function pack(e) {
   return [e.id, e.variantId, opts, e.you, e.level, e.result, e.reason || 0, encodeMoves(e.moves || []), e.undos || 0, e.startedAt || 0, e.at || 0, Object.keys(extra).length ? extra : 0];
 }
 
-function unpack(a) {
-  const [id, variantId, options, you, level, result, reason, moves, undos, startedAt, at, extra] = a;
-  const mv = decodeMoves(moves);
+// Records can come from a backup file or an online save, so their fields are cleaned on the
+// way in: numbers stay numbers and text stays plain text.
+const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const str = (v) => (v === null || v === undefined ? v : String(v));
+const side = (v) => (Number(v) === 2 ? 2 : 1);
+const lvl = (v) => Math.min(5, Math.max(1, Math.round(num(v, 1))));
+
+function unpack(raw) {
+  const [id0, variantId0, options, you0, level0, result0, reason0, moves, undos, startedAt, at, extra] = raw;
+  const id = str(id0), variantId = str(variantId0), you = side(you0), level = lvl(level0), result = str(result0), reason = str(reason0);
+  const mv = decodeMoves(typeof moves === 'string' ? moves : '');
   const def = getVariant(variantId);
   return {
     id, variantId, options: options || {}, you, level, result, reason: reason || null,
-    moves: mv, plies: mv.length, undos, startedAt: startedAt || null, at,
+    moves: mv, plies: mv.length, undos: num(undos), startedAt: num(startedAt) || null, at: num(at),
     variantName: def ? def.name : variantId, botName: (LEVELS[level] || LEVELS[1]).name,
     ...(extra || {}),
   };
 }
 
 const retire = (e) => [e.variantId, e.you, e.level, e.result, e.reason || 0, e.plies ?? (e.moves ? e.moves.length : 0), e.at || 0];
-const unretire = ([variantId, you, level, result, reason, plies, at]) => {
+const unretire = ([variantId0, you, level, result, reason, plies, at]) => {
+  const variantId = str(variantId0);
   const def = getVariant(variantId);
-  return { variantId, you, level, result, reason: reason || null, plies, at, variantName: def ? def.name : variantId, botName: (LEVELS[level] || LEVELS[1]).name, retired: true };
+  return { variantId, you: side(you), level: lvl(level), result: str(result), reason: str(reason) || null, plies: num(plies), at: num(at), variantName: def ? def.name : variantId, botName: (LEVELS[lvl(level)] || LEVELS[1]).name, retired: true };
 };
 
 /**

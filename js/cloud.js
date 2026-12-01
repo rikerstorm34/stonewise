@@ -16,7 +16,7 @@
 
 export const STATE_KEY = 'gts.cloud';
 export const LOCAL_ONLY = new Set([STATE_KEY, 'gts.lastBackup']);
-export const MAX_SIZE = 1_900_000;
+export const MAX_SIZE = 1_000_000;
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base 32: no I, L, O, U
 const enc = new TextEncoder();
 const dec = new TextDecoder();

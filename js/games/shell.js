@@ -63,7 +63,12 @@ export function createRecords(prefix, storage = globalThis.localStorage, limit =
   let cache = null;
   const read = (k) => { try { return JSON.parse(storage.getItem(k) || '[]'); } catch { return []; } };
   const pack = (e) => ({ i: e.id, t: e.at, l: e.level, y: e.you, r: e.result, e: e.reason, s: e.score, m: encodeMoves(e.moves), o: e.options, p: e.parent || undefined, f: e.fromPly ?? undefined, n: e.lesson || undefined });
-  const unpack = (p) => ({ id: p.i, at: p.t, level: p.l, you: p.y, result: p.r, reason: p.e, score: p.s, moves: decodeMoves(p.m), options: p.o || {}, parent: p.p || null, fromPly: p.f ?? null, lesson: p.n || null });
+  // Records can come from a backup file or an online save: clean the fields on the way in.
+  const str = (v) => (v === null || v === undefined ? v : String(v));
+  const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const unpack = (p) => ({ id: str(p.i), at: num(p.t), level: Math.min(5, Math.max(1, Math.round(num(p.l, 1)))), you: Number(p.y) === 2 ? 2 : 1,
+    result: str(p.r), reason: str(p.e), score: str(p.s), moves: decodeMoves(typeof p.m === 'string' ? p.m : ''),
+    options: p.o && typeof p.o === 'object' ? p.o : {}, parent: str(p.p) || null, fromPly: p.f === undefined || p.f === null ? null : num(p.f), lesson: p.n && typeof p.n === 'object' ? p.n : null });
   const load = () => (cache || (cache = read(KEY).map(unpack)));
   function persist() {
     let games = load();
@@ -776,7 +781,7 @@ export function createShell(def, ctx) {
     const g = game;
     const won = g.result === 'win';
     const title = g.result === 'win' ? 'You won!' : g.result === 'draw' ? 'A draw' : g.result === 'resigned' ? 'Resigned' : `${g.bot.name} won`;
-    const review = g.archivedId ? `<a class="btn primary" href="${base}/review/${g.archivedId}">Review game ${ICON.arrow}</a>` : '';
+    const review = g.archivedId ? `<a class="btn primary" href="${base}/review/${encodeURIComponent(g.archivedId)}">Review game ${ICON.arrow}</a>` : '';
     const settings = { level: g.level, side: g.you === 1 ? 'p1' : 'p2', coachMode: g.coachMode, options: g.options };
     let buttons;
     if (g.parent) buttons = `${review}<a class="btn" href="${base}/review/${encodeURIComponent(g.parent)}">Back to the original game</a><a class="btn" href="${base}">Back to home</a>`;

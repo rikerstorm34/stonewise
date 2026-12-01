@@ -16,10 +16,10 @@
 //   DELETE /save/<id>   -> 204
 // <id> = 64 hex characters.
 
-const MAX_SIZE = 1_900_000;                     // D1 rows hold up to 2 MB
+const MAX_SIZE = 1_000_000;                     // a very active player's save is ~250 KB
 const ALLOWED = [/^https:\/\/rikerstorm34\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const ID = /^[0-9a-f]{64}$/;
-const SEALED = /^[A-Za-z0-9+/=._-]+$/;
+const SEALED = /^s1[gn]\.[A-Za-z0-9+/=]+$/;     // the app's sealed format only
 
 let ready = false;
 async function setup(db) {
@@ -92,7 +92,7 @@ export default {
       return json({ error: 'not allowed' }, 405, h);
     } catch (err) {
       // e.g. the free plan's daily limit was reached: the app keeps the progress locally and tries later.
-      return json({ error: 'unavailable', detail: String(err && err.message || err).slice(0, 200) }, 503, h);
+      return json({ error: 'unavailable' }, 503, h);
     }
   },
 };

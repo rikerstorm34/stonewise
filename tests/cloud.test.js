@@ -201,7 +201,7 @@ test('the online service checks what it is sent', async () => {
   assert.equal((await call('/save/short')).status, 404);
   assert.equal((await call('/save/' + id)).status, 404);
   assert.equal((await call('/save/' + id, { method: 'PUT', body: 'hello <script>' })).status, 400);
-  assert.equal((await call('/save/' + id, { method: 'PUT', body: 'x'.repeat(1_900_001) })).status, 413);
+  assert.equal((await call('/save/' + id, { method: 'PUT', body: 'x'.repeat(1_000_001) })).status, 413);
   let r = await call('/save/' + id, { method: 'PUT', body: 's1g.abc=' });
   assert.equal(r.status, 200); assert.deepEqual(await r.json(), { rev: 1 });
   r = await call('/save/' + id, { method: 'PUT', body: 's1g.def=', headers: { 'X-Base-Rev': '0' } });
