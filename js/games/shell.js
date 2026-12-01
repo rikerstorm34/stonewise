@@ -37,9 +37,12 @@ export const CLASSES = {
 const CLASS_ORDER = Object.keys(CLASSES);
 export const ACCESS_LIMIT = 5000;
 
-// Moves are stored one character each: squares/cells from '0', a pass as '!', a swap as '~'.
-export const encodeMoves = (moves) => moves.map((m) => (m === -1 ? '!' : m === -2 ? '~' : String.fromCharCode(48 + m))).join('');
-export const decodeMoves = (str) => [...(str || '')].map((ch) => (ch === '!' ? -1 : ch === '~' ? -2 : ch.charCodeAt(0) - 48));
+// Moves are stored one character each: squares/cells/points from '0', a pass as '!', a swap
+// as '~'. Point 78 would also be '~' (48 + 78), so it is stored as U+0100 instead; older Hex
+// records that used '~' for cell 78 are read correctly by the Hex engine (a swap is only
+// possible on the second move).
+export const encodeMoves = (moves) => moves.map((m) => (m === -1 ? '!' : m === -2 ? '~' : m === 78 ? '\u0100' : String.fromCharCode(48 + m))).join('');
+export const decodeMoves = (str) => [...(str || '')].map((ch) => (ch === '!' ? -1 : ch === '~' ? -2 : ch === '\u0100' ? 78 : ch.charCodeAt(0) - 48));
 
 function fmtDate(ts) {
   if (!ts) return '';
@@ -236,6 +239,7 @@ export function createShell(def, ctx) {
       const s = E.replay(msg.moves, msg.options || {});
       if (type === 'move') resolve(E.chooseMove(s, msg.level));
       else if (type === 'analyse') resolve(E.analyse(s, msg.played ?? null));
+      else if (type === 'dead') resolve(E.estimateDead(s));
       else {
         const t = E.newState(msg.options || {});
         const out = [];
@@ -366,6 +370,7 @@ export function createShell(def, ctx) {
         options[o.key] = typeof def.defaultOptions[o.key] === 'number' ? Number(v) : typeof def.defaultOptions[o.key] === 'boolean' ? v === 'true' : v;
       }
       const settings = { level: Number(f.get('level')), side: f.get('side'), coachMode: f.get('coach'), options };
+      if (def.sideFromOptions) settings.side = def.sideFromOptions(options) || settings.side;
       store.set(K('setup'), settings);
       startGame(settings);
     });
@@ -465,12 +470,14 @@ export function createShell(def, ctx) {
     nextTurn();
   }
 
-  function myTurn() { const g = game; return g && !g.thinking && !E.isOver(g.state) && E.toMove(g.state) === g.you; }
+  const scoringNow = (s) => !!(E.inScoring && E.inScoring(s));
+  function myTurn() { const g = game; return g && !g.thinking && !E.isOver(g.state) && !scoringNow(g.state) && E.toMove(g.state) === g.you; }
 
   function nextTurn() {
     const g = game;
     if (!g) return;
     if (E.isOver(g.state)) { finish(); return; }
+    if (scoringNow(g.state)) { enterScoring(); return; }
     const forced = E.forcedMove(g.state);
     if (forced !== null && E.toMove(g.state) === g.you) {
       // A forced move for you (e.g. a pass in Reversi): play it after a short notice.
@@ -516,6 +523,7 @@ export function createShell(def, ctx) {
 
   function onCell(c, type) {
     const g = game;
+    if (g && scoringNow(g.state) && !g.thinking) { toggleDead(c); return; }
     if (!myTurn()) return;
     const why = E.illegalReason(g.state, c);
     if (why) { toast(why); return; }
@@ -556,6 +564,7 @@ export function createShell(def, ctx) {
       hints: g.hints.concat(chances),
       threats,
       flipped: g.flipped,
+      ...(E.scoringOverlay ? E.scoringOverlay(s) : {}),
     });
   }
 
@@ -585,6 +594,7 @@ export function createShell(def, ctx) {
     if (g.coachMode === 'off') coach.innerHTML = '<div class="note"><p class="muted">Coach is off.</p></div>';
     else if (g.thinking) coach.innerHTML = `<div class="note"><p class="muted">${esc(g.bot.name)} is thinking…</p></div>`;
     else if (E.isOver(s)) coach.innerHTML = '';
+    else if (scoringNow(s)) coach.innerHTML = scoringHtml();
     else if (!g.notes.length) coach.innerHTML = '<div class="note"><p class="muted">Nothing to flag right now.</p></div>';
     else if (!g.revealed) {
       coach.innerHTML = `<button class="btn block" type="button" id="coach-show">${ICON.hint}<span>Coach has ${g.notes.length} note${g.notes.length === 1 ? '' : 's'}</span></button>`;
@@ -604,8 +614,14 @@ export function createShell(def, ctx) {
     } else if (myTurn()) {
       conf.innerHTML = `${extra.map((a) => `<button class="btn block" type="button" data-extra="${a.move}" style="margin-bottom:8px">${esc(a.label)}</button>`).join('')}
         <div class="muted" style="font-size:12px;text-align:center">Tap a ${esc(def.cellWord)} to preview your move, then confirm. With a mouse, just click.</div>`;
-      conf.querySelectorAll('[data-extra]').forEach((b) => b.addEventListener('click', () => placeMine(Number(b.dataset.extra))));
+      conf.querySelectorAll('[data-extra]').forEach((b) => b.addEventListener('click', () => {
+        const m = Number(b.dataset.extra);
+        const w = E.moveWarning ? E.moveWarning(g.state, m, g.bot.name) : null;
+        if (w && !confirm(w)) return;
+        placeMine(m);
+      }));
     } else conf.innerHTML = '';
+    if (scoringNow(s)) bindScoring();
     // Moves
     const ms = movesOf(s);
     const rows = [];
@@ -619,6 +635,90 @@ export function createShell(def, ctx) {
     rb.classList.toggle('danger', g.resignArmed);
   }
 
+
+  // ---- Counting (games that end with both players passing, e.g. Go)
+  // After two passes the bot proposes which stones are dead; you can tap groups to change
+  // that, then count the game, or resume play. Marking stones dead is recorded as moves, so a
+  // saved game replays exactly.
+  function sinceScoring(s) {
+    const out = [];
+    for (let k = s.history.length - 1; k >= 0; k--) { const m = s.history[k].move; if (m === -1) break; out.push(m); }
+    return out;
+  }
+  async function enterScoring() {
+    const g = game, t = token;
+    g.notes = []; g.preview = null;
+    if (!g.estimate) {
+      g.thinking = true; update();
+      let dead = [];
+      try { dead = await ask('dead', { moves: movesOf(g.state), options: g.options }); } catch (err) { console.error(err); }
+      if (t !== token || game !== g) return;
+      g.thinking = false;
+      g.estimate = new Set(dead);
+      // First time here: apply the bot's proposal (one mark per group).
+      if (!sinceScoring(g.state).length) {
+        for (const p of dead) if (!g.state.dead.has(p)) E.play(g.state, E.DEAD + p);
+        saveGame();
+      }
+    }
+    update();
+  }
+  function toggleDead(c) {
+    const g = game;
+    if (c === null || c === undefined || E.illegalReason(g.state, E.DEAD + c)) return;
+    E.play(g.state, E.DEAD + c);
+    g.disagree = null;
+    saveGame();
+    update();
+  }
+  function scoringHtml() {
+    const g = game, s = g.state;
+    const sc = E.scorePreview(s);
+    const d = sc.detail;
+    const fmt = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+    const lines = sc.scoring === 'area'
+      ? [`Gold: ${d.gold.stones} stones + ${d.gold.territory} territory = <b>${fmt(sc.gold)}</b>`, `Blue: ${d.blue.stones} stones + ${d.blue.territory} territory + ${fmt(d.blue.komi)} komi${d.blue.comp ? ` + ${d.blue.comp} handicap` : ''} = <b>${fmt(sc.blue)}</b>`]
+      : [`Gold: ${d.gold.territory} territory + ${d.gold.prisoners} prisoners = <b>${fmt(sc.gold)}</b>`, `Blue: ${d.blue.territory} territory + ${d.blue.prisoners} prisoners + ${fmt(d.blue.komi)} komi = <b>${fmt(sc.blue)}</b>`];
+    return `<div class="note opportunity"><div class="eyebrow">Counting · ${esc(sc.scoring)} scoring</div>
+      <b>Both players passed: mark the dead stones</b>
+      <p>${g.thinking ? `${esc(g.bot.name)} is looking at the board…` : 'Stones that can\'t avoid capture are dead: they are removed and count for the other side. Tap a group to mark it dead or alive. Small squares show each side\'s territory.'}</p>
+      <p style="margin-top:6px">${lines.join('<br>')}</p>
+      <p style="margin-top:6px"><b>${esc(sc.text)}</b></p></div>
+      ${g.disagree ? `<div class="note threat"><div class="eyebrow">${esc(g.bot.name)} disagrees</div><p>${esc(g.disagree)}</p></div>` : ''}`;
+  }
+  function bindScoring() {
+    const g = game;
+    const conf = $('#confirm');
+    if (g.thinking) { conf.innerHTML = ''; return; }
+    conf.innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="btn" type="button" id="btn-resume">Resume play</button>
+      <button class="btn primary" type="button" id="btn-count">Count the game</button></div>
+      ${g.disagree ? '<button class="btn block" type="button" id="btn-botmarks" style="margin-top:8px">Use the bot\'s marking</button>' : ''}`;
+    $('#btn-resume').addEventListener('click', () => { E.play(g.state, E.RESUME); g.estimate = null; g.disagree = null; saveGame(); nextTurn(); });
+    $('#btn-botmarks')?.addEventListener('click', () => {
+      for (let p = 0; p < g.state.board.length; p++) {
+        const shouldBeDead = g.estimate.has(p), isDead = g.state.dead.has(p);
+        if (g.state.board[p] && shouldBeDead !== isDead) E.play(g.state, E.DEAD + p);
+      }
+      g.disagree = null; saveGame(); update();
+    });
+    $('#btn-count').addEventListener('click', () => {
+      // The bot accepts the count only if it agrees about which stones are dead.
+      const est = g.estimate || new Set();
+      const wrongDead = [...g.state.dead].filter((p) => !est.has(p));
+      const wrongAlive = [...est].filter((p) => !g.state.dead.has(p) && g.state.board[p]);
+      if (wrongDead.length || wrongAlive.length) {
+        const nm = (a) => a.slice(0, 4).map((p) => E.moveName(p, g.options)).join(', ') + (a.length > 4 ? '…' : '');
+        g.disagree = `${wrongDead.length ? `It thinks the stones at ${nm(wrongDead)} are alive. ` : ''}${wrongAlive.length ? `It thinks the stones at ${nm(wrongAlive)} are dead. ` : ''}Use its marking, or resume play and settle it on the board.`;
+        update();
+        return;
+      }
+      E.play(g.state, E.DONE);
+      saveGame();
+      nextTurn();
+    });
+  }
+
   function onUndo() {
     const g = game;
     if (!g || g.thinking) return;
@@ -626,8 +726,9 @@ export function createShell(def, ctx) {
     if (g.state.history.length <= floor) return;
     E.undo(g.state);
     while (g.state.history.length > floor && (E.toMove(g.state) !== g.you || (E.forcedMove(g.state) !== null))) E.undo(g.state);
-    g.preview = null; g.hints = []; g.flipped = [];
+    g.preview = null; g.hints = []; g.flipped = []; g.estimate = null; g.disagree = null;
     saveGame();
+    if (scoringNow(g.state)) { enterScoring(); return; }
     if (E.toMove(g.state) !== g.you) { botTurn(); return; }
     refreshNotes();
     update();
@@ -698,8 +799,10 @@ export function createShell(def, ctx) {
     const lesson = getLesson(id);
     const step = lesson && lesson.steps[stepIdx];
     if (!step || step.type !== 'play') return;
-    const side = step.game.side === 'random' || lesson.unit >= 4 ? 'random' : step.game.side || 'p1';
-    startGame({ level: step.game.level, side, coachMode: step.game.coachMode || 'quiet', options: { ...(def.defaultOptions || {}), ...(step.game.options || {}) } }, [], { lesson: { id, step: stepIdx, goal: step.game.goal || `beat ${BOTS[step.game.level].name}` } });
+    const options = { ...(def.defaultOptions || {}), ...(step.game.options || {}) };
+    const fixed = def.sideFromOptions ? def.sideFromOptions(options) : null;
+    const side = fixed || (step.game.side === 'random' || lesson.unit >= (def.randomSideFromUnit || 4) ? 'random' : step.game.side || 'p1');
+    startGame({ level: step.game.level, side, coachMode: step.game.coachMode || 'quiet', options }, [], { lesson: { id, step: stepIdx, goal: step.game.goal || `beat ${BOTS[step.game.level].name}` } });
   }
 
   // =========================================================================
@@ -787,7 +890,7 @@ export function createShell(def, ctx) {
     if (step.type === 'play') {
       const d = prog.steps[stepIdx] && prog.steps[stepIdx].done;
       const bot = BOTS[step.game.level];
-      const random = step.game.side === 'random' || lesson.unit >= 4;
+      const random = !(def.sideFromOptions && def.sideFromOptions({ ...(def.defaultOptions || {}), ...(step.game.options || {}) })) && (step.game.side === 'random' || lesson.unit >= (def.randomSideFromUnit || 4));
       body.innerHTML = `<section class="card stack" style="max-width:720px">
         <div class="eyebrow">Practice game</div>
         <h2 style="font-size:24px">${esc(step.title)}</h2>
@@ -848,6 +951,7 @@ export function createShell(def, ctx) {
         last: P.last, ghost: P.preview,
         legal: def.showLegal && !P.solved ? E.legalMoves(P.state).filter((m) => m >= 0) : [],
         hints: P.shown && !P.solved ? [E.parseMove(sg.answer, opts)] : [],
+        rings: !P.solved && sg.goal && sg.goal.target && step.ringTarget !== false ? [{ cell: E.parseMove(sg.goal.target, opts), color: '#D9661C' }] : [],
       });
       const multi = step.stages.length > 1;
       $('#pz-card').innerHTML = `
@@ -995,6 +1099,7 @@ export function createShell(def, ctx) {
     for (const e of records.all()) if (e.parent) vars.set(e.parent, (vars.get(e.parent) || 0) + 1);
     const link = (o) => { const q = new URLSearchParams(); const v = { r: res, lv: lv || '', ...o }; if (v.r) q.set('r', v.r); if (v.lv) q.set('lv', v.lv); if (v.n) q.set('n', v.n); return `${base}/review${q.toString() ? '?' + q : ''}`; };
     app().innerHTML = page('Game records', 'Your games', `Every ${esc(def.name)} game you play is saved here (the newest ${ACCESS_LIMIT} can be opened). Open one to replay it with the engine's analysis. Retries from the middle of a game are kept as variations of that game.`) + `
+      ${def.extraLinks ? `<div class="filters" style="margin-bottom:8px">${def.extraLinks.map(([href, label]) => `<a class="chip" href="${base}${href}">${esc(label)} →</a>`).join('')}</div>` : ''}
       <div class="filters">
         ${[['', 'All'], ['win', 'Wins'], ['loss', 'Losses'], ['draw', 'Draws'], ['unfinished', 'Unfinished']].map(([k, l]) => `<a class="chip ${res === k ? 'on' : ''}" href="${link({ r: k })}">${l}</a>`).join('')}
         <label class="sr-only" for="ar-level">Opponent</label>
@@ -1148,7 +1253,7 @@ export function createShell(def, ctx) {
     const state = E.replay(entry.moves.slice(0, k), opts);
     const m = k > 0 ? (review ? review.moves[k - 1] : { ply: k - 1, move: entry.moves[k - 1], isYou: null }) : null;
     const showBest = m && m.cls && m.cls !== 'best' && r.showBest && m.best !== null && m.best >= 0;
-    view.render(state, { last: m ? m.move : null, rings: m && m.cls && m.move >= 0 ? [{ cell: m.move, color: CLASSES[m.cls].color }] : [], hints: showBest ? [m.best] : [] });
+    view.render(state, { last: m ? m.move : null, rings: m && m.cls && m.move >= 0 ? [{ cell: m.move, color: CLASSES[m.cls].color }] : [], hints: showBest ? [m.best] : [], ...(E.scoringOverlay ? E.scoringOverlay(state) : {}) });
     $('#rv-counter').textContent = `${k} / ${n}`;
     const who = (mv) => (mv.isYou ? 'You' : BOTS[entry.level].name);
     let card;
@@ -1260,6 +1365,11 @@ export function createShell(def, ctx) {
     if (sub === '/review') return renderArchive(params);
     if (sub.startsWith('/review/')) return renderReview(decodeURIComponent(sub.slice(8)), params);
     if (sub === '/stats') return renderStats();
+    if (def.extraRoute) {
+      const api = { app, esc, ICON, toast, ask, base, BOTS, CLASSES, classify, bar, page, E, def, setView: (v) => { view = v; },
+        startGame: (settings, moves, meta) => startGame(settings, moves, meta), isCurrent: (t) => t === token, token: () => token };
+      if (def.extraRoute(sub, params, api)) return;
+    }
     return renderHome();
   }
   function leave() {
@@ -1278,6 +1388,7 @@ export function createShell(def, ctx) {
     if (sub.startsWith('/review')) return 'review';
     if (sub === '/stats') return 'stats';
     if (sub === '/rules') return 'variants';
+    if (sub.startsWith('/classics')) return 'review';
     return 'home';
   }
   return { render, leave, navKey, records, getLesson, LESSONS, puzzleItems };

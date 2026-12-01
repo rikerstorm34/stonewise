@@ -394,6 +394,8 @@ body.in-game .tabbar { display: none; }
 .fam-icon.pente { background: radial-gradient(circle at 35% 30%, #FFF6DA, #D59A2A 60%, #9A6410); border-radius: 50%; box-shadow: 6px 0 0 -1px #3C5FD6; margin-right: 6px; }
 .fam-icon.reversi { border-radius: 50%; background: linear-gradient(90deg, #E3A93A 0 50%, #3C5FD6 50% 100%); }
 .fam-icon.hex { background: #3C5FD6; clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+.fam-icon.go { border-radius: 3px; background: #F7F5EE; border: 1px solid #7F89A8; background-image: linear-gradient(#7F89A8, #7F89A8), linear-gradient(#7F89A8, #7F89A8); background-size: 1px 100%, 100% 1px; background-position: center; background-repeat: no-repeat; position: relative; }
+.fam-icon.go::after { content: ''; position: absolute; width: 8px; height: 8px; border-radius: 50%; right: -2px; top: -2px; background: radial-gradient(circle at 35% 30%, #E3EAFF, #3C5FD6 60%, #1B2F8C); }
 .family-hero { background: linear-gradient(135deg, var(--surface) 0%, var(--surface2) 100%); }
 .result-card .result-actions { margin-top: 4px; }
 
@@ -408,3 +410,11 @@ body.in-game .tabbar { display: none; }
 .cloud-note-wrap { max-width: 1240px; margin: 0 auto; padding: 14px 20px 0; }
 .cloud-note-wrap:empty { display: none; }
 .cloud-note { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-left: 4px solid var(--aqua); }
+/* Four games in the bar: tighter on phones (and scrollable if a screen is very narrow). */
+.family-bar { overflow-x: auto; scrollbar-width: none; }
+.family-bar::-webkit-scrollbar { display: none; }
+@media (max-width: 480px) {
+  .family-bar { gap: 4px; padding: 8px 10px; }
+  .family-bar .family-label { display: none; }
+  .family-bar a { padding: 6px 9px; gap: 5px; flex-shrink: 0; }
+}

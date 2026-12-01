@@ -131,3 +131,11 @@ test('every bank puzzle has a correct, complete answer list', () => {
   assert.ok(BANK.length >= 100, `${BANK.length} puzzles`);
   for (const p of BANK) checkStages(p.id, { setup: p.setup, stages: [{ goal: p.goal, answer: p.accept[0], accept: p.accept }] });
 });
+
+test('old records with cell 78 stored as a swap still replay', async () => {
+  const E = await import('../js/hex/engine.js');
+  const s = E.replay([40, 10, 78 === 78 ? -2 : 0], { size: 9, swap: true });
+  assert.equal(s.board[78], 1, 'third move: a swap is impossible, so it is cell 78');
+  const t = E.replay([40, -2], { size: 9, swap: true });
+  assert.equal(t.history[1].move, -2, 'second move: still a swap');
+});

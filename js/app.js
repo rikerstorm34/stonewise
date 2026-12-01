@@ -178,6 +178,7 @@ function parseHash() {
 const FAMILIES = {
   reversi: () => import('./reversi/def.js').then((m) => m.REVERSI),
   hex: () => import('./hex/def.js').then((m) => m.HEX),
+  go: () => import('./go/def.js').then((m) => m.GO),
 };
 const shells = {};
 let activeFamily = null;
@@ -2567,6 +2568,7 @@ function progressSummary() {
     { name: 'Pente', lessons: doneLessons(n(KEYS.lessons, {})), games: saved.games().length, puzzles: Object.values((n(KEYS.puzzles, {}) || {}).items || {}).filter((i) => i.solved).length },
     { name: 'Reversi', lessons: doneLessons(n('gts.reversi.lessons', {})), games: games('gts.reversi.games'), puzzles: solved(n('gts.reversi.puzzles', {})) },
     { name: 'Hex', lessons: doneLessons(n('gts.hex.lessons', {})), games: games('gts.hex.games'), puzzles: solved(n('gts.hex.puzzles', {})) },
+    { name: 'Go', lessons: doneLessons(n('gts.go.lessons', {})), games: games('gts.go.games'), puzzles: solved(n('gts.go.puzzles', {})) },
   ];
 }
 

@@ -13,13 +13,16 @@ const list = (a) => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' 
 export const newState = (o = {}) => newGame(sizeOf(o), o.swap !== false);
 export function replay(moves, o = {}) {
   const s = newState(o);
-  for (const m of moves) playMove(s, m);
+  for (const m of moves) playMove(s, fixOld(s, m));
   return s;
 }
 export const clone = cloneState;
 export const legalMoves = (s) => (s.winner ? [] : emptyCells(s).concat(canSwap(s) ? [SWAP] : []));
 export const illegalReason = why;
-export const play = (s, m) => playMove(s, m);
+// Records saved before 2026-12-01 stored cell 78 as '~', which reads back as a swap: a swap
+// that isn't possible here is that cell.
+const fixOld = (s, m) => (m === SWAP && !canSwap(s) ? 78 : m);
+export const play = (s, m) => playMove(s, fixOld(s, m));
 export const undo = (s) => undoMove(s);
 export const toMove = (s) => s.toMove;
 export const isOver = (s) => !!s.winner;

@@ -1,6 +1,6 @@
 // Web Worker for the Reversi and Hex bots and game analysis, so the page stays responsive.
-// Messages: { id, game: 'reversi'|'hex', type: 'move'|'analyse', moves, options, level, played }
-const PATHS = { reversi: '../reversi/engine.js', hex: '../hex/engine.js' };
+// Messages: { id, game: 'reversi'|'hex'|'go', type: 'move'|'analyse'|'analyseGame'|'dead', moves, options, level, played }
+const PATHS = { reversi: '../reversi/engine.js', hex: '../hex/engine.js', go: '../go/engine.js' };
 const loaded = {};
 
 self.onmessage = async (e) => {
@@ -11,6 +11,7 @@ self.onmessage = async (e) => {
     let result;
     if (type === 'move') result = E.chooseMove(s, level);
     else if (type === 'analyse') result = E.analyse(s, played === undefined ? null : played);
+    else if (type === 'dead') result = E.estimateDead(s);
     else if (type === 'analyseGame') {
       // Every position of a finished game, one by one, with progress messages.
       const t = E.newState(options || {});

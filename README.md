@@ -18,14 +18,16 @@ A training app for the game of Pente: practice bots at five levels, a live coach
 - **Fourteen variants,** each with plain-language rules and what it trains: Pente, Keryo-Pente, Gomoku, G-Pente, Boat-Pente, Poof-Pente, Double Five, Five + Captures, D-Pente, DK-Pente and Swap2 (one player sets up the opening, the other picks a side), Connect6 (two stones a turn, six in a row), Renju (15×15, with limits on the first player) and Ninuki-Renju (the Japanese game Pente grew from).
 - Undo, resign, move list, game saved automatically, recent results on the home screen.
 
-Coming in later milestones: a bigger related game (Othello, Hex or Go on a small board).
 
-## Reversi and Hex
+## Reversi, Hex and Go
 
 Two more games, each in its own section (switch games with the bar under the header), with nothing shared with Pente except the look:
 
 - **Reversi** (Othello rules): bots at five levels (the top ones play the endgame perfectly), a coach for corners, X- and C-squares, mobility and parity, 6 units of lessons (14 lessons), about 650 engine-checked puzzles (exact endgames among them), game records with move-by-move analysis, and stats on corners, mobility and openings.
 - **Hex** on 7×7, 9×9 and 11×11 boards, with the optional swap rule: bots at five levels (Monte Carlo search at the top), a coach for bridges, blocks and the race to connect, 6 units of lessons (12 lessons), about 500 puzzles (finish, block, save the bridge, double threats, unbreakable chains), game records with analysis, and stats on bridges, blocking and board sizes.
+- **Go** on the 9×9 board, with area or territory scoring and optional handicap stones for you or the bot: bots at five levels (Monte Carlo search), a coach for ataris, captures, liberties and ko, a counting screen where you mark dead stones, 11 units of lessons (from the first capture to counting), about 390 puzzles checked by a reading solver (captures, ladders and nets, saving stones, double atari, life and death), game records with analysis, stats, and classic games: 69 professional 9×9 games to analyse and play on from, and 470 games of Honinbo Shusaku to replay.
+
+Classic Go game records come from A.E. Brouwer's collection (https://homepages.cwi.nl/~aeb/go/games/), which its compiler places in the public domain; only moves, players, dates and results are used.
 
 ## Saving progress
 
@@ -80,8 +82,9 @@ Uses Node's built-in test runner (Node 18+); there are no dependencies to instal
 | `js/ai.js` | The bots: threat search (VCF), alpha-beta with a time budget, five levels |
 | `js/openings.js` | Choose-your-side openings (D-Pente, DK-Pente, Swap2): turn order, choices, bot set-ups |
 | `js/connect6.js` | Connect6 bot, coach helpers and review analysis |
-| `js/games/shell.js` | Shared screens for the Reversi and Hex sections (home, play, lessons, puzzles, records, review, stats) |
-| `js/games/worker.js` | Runs the Reversi and Hex bots and analysis off the main thread |
+| `js/games/shell.js` | Shared screens for the Reversi, Hex and Go sections (home, play, lessons, puzzles, records, review, stats) |
+| `js/go/` | Go: rules, bots, reading solver, lessons, puzzles, classic games |
+| `js/games/worker.js` | Runs the Reversi, Hex and Go bots and analysis off the main thread |
 | `js/reversi/`, `js/hex/` | Rules, bots, coach, lessons, puzzle banks and board drawing for each game |
 | `tools/reversi-puzzles.mjs`, `tools/hex-puzzles.mjs` | Generate the puzzle banks from bot games |
 | `js/history.js` | The saved game archive (compact storage, 5000 openable games, variations) |
