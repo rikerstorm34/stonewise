@@ -28,7 +28,7 @@ const resultText = (re, b, w) => {
 };
 
 /** 19×19 replay: board after each move, and captures. */
-function replay19(g) {
+export function replay19(g) {
   const n = 19, b = new Int8Array(n * n);
   const idx = (p) => (p.charCodeAt(1) - 97) * n + (p.charCodeAt(0) - 97);
   for (let k = 0; k < g.ab.length; k += 2) b[idx(g.ab.slice(k, k + 2))] = GOLD;
@@ -67,7 +67,7 @@ async function renderList(params, api) {
   const opp = params.get('o') || '';
   const link = (o) => { const q = new URLSearchParams({ tab, ...(f ? { f } : {}), ...(opp ? { o: opp } : {}), ...o }); for (const [k, v] of [...q]) if (!v) q.delete(k); return `${base}/classics?${q}`; };
   const row = (g, title, sub) => `<a class="game-row" href="${base}/classics/${esc(g.id)}">
-      <span style="flex:1;min-width:0"><b>${title}</b><small class="muted">${sub}</small></span>${ICON.arrow}</a>`;
+      <span class="gr-main"><b>${title}</b><small class="muted">${sub}</small></span>${ICON.arrow}</a>`;
   let body;
   if (tab === '9x9') {
     const groups = Object.keys(COLL).map((c) => [c, GAMES9.filter((g) => g.coll === c)]).filter(([, l]) => l.length);
@@ -124,15 +124,15 @@ async function renderGame(id, params, api) {
         <div class="eyebrow">${esc([g.dt, g.ev, resultText(g.re, 'Black', 'White'), is9 ? `9×9 · komi ${g.km}` : '19×19'].filter(Boolean).join(' · '))}</div></div>
     </div>
     <div class="game">
-      <div class="stack" style="gap:12px"><div class="board-wrap go-wrap" id="board"></div>
-        <div class="rv-nav" style="display:grid;grid-template-columns:repeat(4,1fr) auto;gap:8px;align-items:center">
-          <button class="btn" type="button" data-go="first" aria-label="First move">⏮</button>
-          <button class="btn" type="button" data-go="prev" aria-label="Previous move">◀</button>
-          <button class="btn" type="button" data-go="next" aria-label="Next move">▶</button>
-          <button class="btn" type="button" data-go="last" aria-label="Last move">⏭</button>
-          <span class="mono" id="cl-count" style="min-width:72px;text-align:right"></span>
+      <div class="stack" style="gap:12px"><div class="board-wrap with-nav go-wrap" id="board"></div>
+        <div class="rv-nav">
+          <button class="icon-btn" type="button" data-go="first" aria-label="First move">⏮</button>
+          <button class="icon-btn" type="button" data-go="prev" aria-label="Previous move">◀</button>
+          <span class="mono" id="cl-count"></span>
+          <button class="icon-btn" type="button" data-go="next" aria-label="Next move">▶</button>
+          <button class="icon-btn" type="button" data-go="last" aria-label="Last move">⏭</button>
         </div>
-        <input type="range" id="cl-range" min="0" max="${total}" value="${S.k}" aria-label="Move" style="width:100%">
+        <input type="range" id="cl-range" min="0" max="${total}" value="${S.k}" aria-label="Move" style="width:100%;max-width:560px;margin:0 auto;display:block">
       </div>
       <div class="side">
         ${note ? `<section class="card"><div class="eyebrow">About this game</div><p style="margin:6px 0 0">${esc(note)}</p></section>` : ''}

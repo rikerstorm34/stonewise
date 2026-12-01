@@ -178,6 +178,8 @@ body.in-game .tabbar { display: none; }
 @media (min-width: 960px) { .game-head .title { text-align: left; } }
 .board-wrap { width: 100%; max-width: min(100%, calc(100vh - 150px)); margin: 0 auto; }
 @media (max-width: 959px) { .board-wrap { max-width: min(100%, calc(100vh - 330px)); min-width: min(100%, 340px); } }
+/* Replay pages keep their step buttons on screen under the board. */
+@media (min-width: 960px) { .board-wrap.with-nav { max-width: min(100%, calc(100vh - 300px)); min-width: min(100%, 420px); } }
 .board-svg { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 2px #2F44B0, var(--shadow); touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
 .board-svg .pulse { animation: pulse 1.6s ease-in-out infinite; }
 .board-svg .gone { animation: gone 1.4s ease-out forwards; }
@@ -257,11 +259,15 @@ body.in-game .tabbar { display: none; }
 .game-row:hover { background: var(--surface2); }
 .gr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .gr-main small { font-size: 12px; }
+.game-row > svg { width: 18px; height: 18px; flex: none; color: var(--muted); }
 .pill { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
 .pill.win { background: var(--good-bg); border-color: var(--good-bd); color: var(--good); }
 .pill.loss { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
 .rv-nav { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .rv-nav span { min-width: 64px; text-align: center; color: var(--muted); font-size: 13px; }
+/* Step buttons stay reachable at the bottom of the screen when the board is tall. */
+.rv-nav { position: sticky; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 5; align-self: center; padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+@media (min-width: 900px) { .rv-nav { bottom: 8px; } }
 .rv-moves { display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow: auto; padding: 2px; }
 .mv { display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--text);
   font-family: "JetBrains Mono", monospace; font-size: 12px; cursor: pointer; min-height: 30px; }

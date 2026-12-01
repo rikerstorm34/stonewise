@@ -91,7 +91,7 @@ for (const f of fs.readdirSync(dirS).filter((x) => x.endsWith('.sgf')).sort((a, 
   const g = parseSgf(fs.readFileSync(path.join(dirS, f), 'latin1'));
   const n = Number(g.props.SZ || 19);
   const alternates = g.moves.every((m, k) => m.c === g.moves[0].c ? k % 2 === 0 : k % 2 === 1);
-  if (n !== 19 || !alternates || !replayPlain(19, g.setup, g.moves)) { console.log('skip', f); continue; }
+  if (n !== 19 || g.moves.length < 10 || !alternates || !replayPlain(19, g.setup, g.moves)) { console.log('skip', f); continue; }
   outS.push({ id: 'shusaku-' + parseInt(f), b: clean(g.props.PB), w: clean(g.props.PW), dt: clean(g.props.DT), re: clean(g.props.RE), ev: clean(g.props.EV || ''),
     ab: g.setup.AB.join(''), aw: g.setup.AW.join(''), m: g.moves.map((m) => (m.p && m.p !== 'tt' ? m.p : '..')).join(''), first: g.moves.length && g.moves[0].c === 'W' ? 'W' : 'B' });
 }

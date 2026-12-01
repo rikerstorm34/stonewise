@@ -1179,10 +1179,10 @@ export function createShell(def, ctx) {
         <a class="btn" href="${base}/learn/${esc(entry.lesson.id)}?s=${entry.lesson.step}">Back to the lesson</a></div></section>` : ''}
       ${entry.parent ? `<p class="muted" style="margin:0 0 12px">A variation of <a href="${base}/review/${encodeURIComponent(entry.parent)}">your earlier game</a>, replayed from move ${entry.fromPly + 1}.</p>` : ''}
       ${!entry.parent && variations.length ? `<details class="card variations" style="margin-bottom:12px;padding:12px 16px"><summary style="cursor:pointer"><b>Variations of this game</b> (${variations.length})</summary>
-        <div class="game-list" style="margin-top:8px">${variations.map((v) => `<a class="game-row" href="${base}/review/${encodeURIComponent(v.id)}"><span style="flex:1">${esc(RESULT_LABEL[v.result])} · from move ${v.fromPly + 1}<small class="muted">${esc(fmtDate(v.at))}</small></span>${ICON.arrow}</a>`).join('')}</div></details>` : ''}
+        <div class="game-list" style="margin-top:8px">${variations.map((v) => `<a class="game-row" href="${base}/review/${encodeURIComponent(v.id)}"><span class="gr-main">${esc(RESULT_LABEL[v.result])} · from move ${v.fromPly + 1}<small class="muted">${esc(fmtDate(v.at))}</small></span>${ICON.arrow}</a>`).join('')}</div></details>` : ''}
       <div class="game">
         <div class="stack" style="gap:12px">
-          <div class="board-wrap ${def.id}-wrap" id="board"></div>
+          <div class="board-wrap with-nav ${def.id}-wrap" id="board"></div>
           <div class="rv-nav">
             <button class="icon-btn" type="button" data-nav-move="first" aria-label="First move">⏮</button>
             <button class="icon-btn" type="button" data-nav-move="prev" aria-label="Previous move">◀</button>

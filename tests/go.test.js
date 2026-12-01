@@ -166,3 +166,31 @@ test('saved moves survive encoding, including point 78 (G1)', async () => {
   // An old record where G1 was stored as '~' still replays.
   assert.equal(E.replay([P('E5'), -2], {}).board[P('G1')], R.BLUE);
 });
+
+test('classic games: every 9×9 game replays legally and every Shusaku game replays cleanly', async () => {
+  const { GAMES9, SHUSAKU } = await import('../js/go/classic-games.js');
+  const { replay19 } = await import('../js/go/classics-view.js');
+  assert.equal(GAMES9.length, 69);
+  assert.equal(SHUSAKU.length, 469);
+  const ids = new Set();
+  for (const g of GAMES9) {
+    assert.ok(!ids.has(g.id), 'duplicate id ' + g.id); ids.add(g.id);
+    const moves = [...g.m].map((ch) => (ch === '!' ? R.PASS : ch.charCodeAt(0) - 48));
+    assert.ok(moves.length >= 10, g.id);
+    for (const m of moves) assert.ok(m === R.PASS || (m >= 0 && m < 81), `${g.id}: bad point ${m}`);
+    const s = E.replay(moves, { scoring: 'territory', komi: g.km });
+    assert.equal(s.history.length, moves.length, g.id);
+  }
+  for (const g of SHUSAKU) {
+    assert.ok(!ids.has(g.id), 'duplicate id ' + g.id); ids.add(g.id);
+    assert.ok(g.m.length >= 20, `${g.id}: a game record needs moves`);
+    const st = replay19(g);
+    assert.equal(st.length, g.m.length / 2 + 1, g.id);
+    for (let k = 1; k < st.length; k++) {
+      const { move, by, board } = st[k];
+      if (move === R.PASS) continue;
+      assert.equal(st[k - 1].board[move], 0, `${g.id}: move ${k} on an occupied point`);
+      assert.equal(board[move], by, `${g.id}: move ${k} is suicide`);
+    }
+  }
+});

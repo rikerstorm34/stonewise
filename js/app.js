@@ -1505,7 +1505,7 @@ function renderReview(id, params = new URLSearchParams()) {
   app.innerHTML = head + reviewExtras(entry, isMaster ? id : (entry.parent || entry.id)) + `
     <div class="game">
       <div class="stack" style="gap:12px">
-        <div class="board-wrap" id="board"></div>
+        <div class="board-wrap with-nav" id="board"></div>
         <div class="rv-nav">
           <button class="icon-btn" type="button" data-nav-move="first" aria-label="First move">⏮</button>
           <button class="icon-btn" type="button" data-nav-move="prev" aria-label="Previous move">◀</button>
