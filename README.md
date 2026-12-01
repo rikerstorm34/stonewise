@@ -47,6 +47,10 @@ The free plan allows 100,000 saves a day and 5 GB in total, and it never charges
 
 For local testing, `node tools/cloud-dev-server.mjs` runs the same service with an in-memory database on http://localhost:8787.
 
+## Fonts
+
+Marcellus, Inter and JetBrains Mono are stored in `fonts/` (from the Fontsource packages, SIL Open Font License, see `fonts/OFL-*.txt`), so the app makes no requests to Google or any other font service.
+
 ## Running it locally
 
 It's a static site with no build step. Serve the folder with any web server, e.g.

@@ -15,7 +15,7 @@ A Pente training web app: bots at graded levels, an in-game coach, variants that
 ## Design (approved by Riker)
 - The board game, made modern: cobalt/periwinkle blue, aqua, an ivory board, amber (gold, moves first) and blue glass stones, a Greek-key frame band.
 - Light and dark mode on every screen (`data-theme` on `<html>`, CSS variables in `css/styles.css`).
-- Type: Marcellus (headings), Inter (body), JetBrains Mono (coordinates/data).
+- Type: Marcellus (headings), Inter (body), JetBrains Mono (coordinates/data). Self-hosted in `fonts/` + `css/fonts.css` (2026-11-30, privacy: no Google requests); latin subset, weights Inter 400/500/600, Marcellus 400, JetBrains Mono 400/500.
 - Orange = threats, aqua/teal = good moves and chances.
 - Phone: tap to preview, then confirm. Mouse: click places directly.
 - Header shows "Sim.pente" on phones, "Game Training Sim.pente" on wider screens.
